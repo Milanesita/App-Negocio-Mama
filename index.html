@@ -348,7 +348,7 @@ function pickCreate() {
 // ---------- Nuevo pedido / Venta rápida ----------
 let d = null;
 function newOrder(walkin, cid, fromOid) {
-  d = {walkin: !!walkin, cid: walkin ? WALKIN : (cid || null), qty: {}, status: walkin ? 'delivered' : 'pending', pay: walkin ? 'all' : 'none', part: '', method: 'cash', pq: '', disc: ''};
+  d = {walkin: !!walkin, cid: walkin ? WALKIN : (cid || null), qty: {}, status: walkin ? 'delivered' : 'pending', pay: walkin ? 'all' : 'none', part: '', method: 'cash', pq: '', disc: '', env: 0};
   // Repetir: mismas cantidades, precios de hoy, solo productos disponibles
   if (fromOid) itemsOf(fromOid).forEach(i => { if (prod(i.product_id)?.is_active) d.qty[i.product_id] = i.quantity; });
   openSheet(`<h2>Nuevo pedido</h2>
@@ -368,7 +368,10 @@ function oCust() {
   if (d.walkin) { el.innerHTML = ''; return; }
   if (!d.cid) { el.innerHTML = picker(id => { d.cid = id; oCust(); }); return; }
   const c = cust(d.cid);
-  el.innerHTML = `<div class="card row"><div><b>${esc(c.name)}</b><div class="muted">Saldo ${money(balance(c.id))}</div></div><button class="btn sm" onclick="d.cid=null;oCust()">Cambiar</button></div>`;
+  // Los envases se anotan al guardar el pedido, no antes
+  const env = Math.max(0, (c.envases || 0) + d.env);
+  el.innerHTML = `<div class="card"><div class="row"><div><b>${esc(c.name)}</b><div class="muted">Saldo ${money(balance(c.id))}</div></div><button class="btn sm" onclick="d.cid=null;d.env=0;oCust()">Cambiar</button></div>
+    <div class="row"><span>Envases prestados</span><div class="qty"><button onclick="d.env--;oCust()" aria-label="Devolvió un envase" ${env ? '' : 'disabled'}>−</button><b style="min-width:40px;text-align:center">${env}</b><button onclick="d.env++;oCust()" aria-label="Se llevó un envase">+</button></div></div></div>`;
 }
 function oProds() {
   const q = d.pq.trim().toLowerCase();
@@ -411,6 +414,7 @@ function saveOrder() {
     unit_snapshot: l.p.unit, unit_price_snapshot: l.p.price, cost_snapshot: l.p.cost ?? null, quantity: l.q, subtotal: l.sub}));
   moveStock(itemsOf(o.id), -1);
   if (amt > 0) db.payments.push(mkPay(d.cid, o.id, amt, d.method));
+  if (d.env) { const c = cust(d.cid); c.envases = Math.max(0, (c.envases || 0) + d.env); }
   save(); closeSheet(); toast(`Pedido #${o.id} guardado`);
 }
 
