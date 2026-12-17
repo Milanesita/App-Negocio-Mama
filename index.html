@@ -84,6 +84,8 @@ h2{font-size:20px;font-weight:500;margin:16px 0 8px}h3{font-size:15px;font-weigh
 .saldo{font-size:40px;font-weight:600;line-height:1.2;margin:4px 0 12px}
 label.chk{display:flex;align-items:center;gap:12px;min-height:52px;font-size:17px;color:var(--ink)}
 label.chk input{width:24px;height:24px;accent-color:var(--acc)}
+.meter{height:8px;border-radius:4px;background:var(--raised);margin-top:4px}.meter i{display:block;height:100%;border-radius:4px;background:var(--acc)}
+@media(max-width:360px){nav button{font-size:12px}}
 </style>
 </head>
 <body>
@@ -100,9 +102,9 @@ label.chk input{width:24px;height:24px;accent-color:var(--acc)}
 <script>
 // ---------- Datos ----------
 const KEY = 'negocio_db_v1', WALKIN = 1;
-const UNITS = {litro: 'Litro', unidad: 'Unidad', kg: 'Kg', bidon_5l: 'Bidón 5L'};
-const USHORT = {litro: ' L', unidad: ' u.', kg: ' kg', bidon_5l: ' bidón'};
-const STEP = {litro: 0.5, kg: 0.5, unidad: 1, bidon_5l: 1};
+const UNITS = {litro: 'Litro', unidad: 'Unidad', kg: 'Kg', bidon_5l: 'Bidón 5L', combo: 'Combo'};
+const USHORT = {litro: ' L', unidad: ' u.', kg: ' kg', bidon_5l: ' bidón', combo: ' combo'};
+const STEP = {litro: 0.5, kg: 0.5, unidad: 1, bidon_5l: 1, combo: 1};
 const STATUS = {pending: 'Por armar', ready: 'Listo', delivered: 'Entregado', cancelled: 'Anulado'};
 const NEXT = {pending: 'ready', ready: 'delivered'};
 
@@ -163,6 +165,29 @@ function mkPay(cid, oid, amount, method, note, verified) {
   return {id: nid('payments'), customer_id: cid, order_id: oid || null, amount, method,
     transfer_verified: method === 'cash' || !!verified, status: 'valid', note: note || '', paid_at: now()};
 }
+const r3 = x => Math.round(x * 1000) / 1000;
+const hasStock = p => typeof p.stock === 'number';
+// dir -1 descuenta, +1 devuelve (pedido anulado). Un combo mueve el stock de sus partes.
+function moveStock(items, dir) {
+  items.forEach(i => {
+    const p = prod(i.product_id); if (!p) return;
+    if (p.parts?.length) p.parts.forEach(x => { const c = prod(x.id); if (c && hasStock(c)) c.stock = r3(c.stock + dir * x.q * i.quantity); });
+    else if (hasStock(p)) p.stock = r3(p.stock + dir * i.quantity);
+  });
+}
+const monthOf = s => { const t = new Date(s); return t.getFullYear() * 12 + t.getMonth(); };
+// Ganancia: solo cuenta ítems con costo cargado; el descuento se resta entero
+function monthStats(m) {
+  const os = db.orders.filter(o => o.status !== 'cancelled' && monthOf(o.created_at) === m);
+  const items = os.flatMap(o => itemsOf(o.id));
+  const known = items.filter(i => typeof i.cost_snapshot === 'number');
+  return {
+    sold: os.reduce((s, o) => s + o.total_amount, 0),
+    paid: db.payments.filter(p => p.status === 'valid' && monthOf(p.paid_at) === m).reduce((s, p) => s + p.amount, 0),
+    profit: known.reduce((s, i) => s + i.subtotal - Math.round(i.cost_snapshot * i.quantity), 0) - os.reduce((s, o) => s + (o.discount || 0), 0),
+    missingCost: items.length - known.length, items
+  };
+}
 function newCust(name, phone) {
   const c = {id: nid('customers'), name, phone: phone || '', notes: '', is_walkin: false, is_active: true, created_at: now()};
   db.customers.push(c); return c;
@@ -214,6 +239,8 @@ const VIEWS = {
         <button class="btn" onclick="newOrder(true)">Venta rápida</button>
         <button class="btn" onclick="newPayment()">Registrar pago</button>
       </div>
+      ${(() => { const e = db.customers.reduce((s, x) => s + (x.envases || 0), 0); return e ? `<div class="card row" onclick="go('clientes')"><span>Envases prestados</span><b>${e}</b></div>` : ''; })()}
+      <button class="btn" onclick="openReports()">Ver reportes</button>
       <h2>Para armar o entregar</h2>
       ${pend.slice(0, 15).map(orderCard).join('') || empty('No hay pedidos pendientes')}`;
   },
@@ -226,7 +253,8 @@ const VIEWS = {
       <label class="chk"><input type="checkbox" ${onlyDebt ? 'checked' : ''} onchange="onlyDebt=this.checked;renderList()"> Solo con deuda</label><div id="list"></div>`;
   },
   productos() {
-    return `<input class="inp" type="search" placeholder="Buscar producto" value="${esc(prodQ)}" oninput="prodQ=this.value;renderList()"><div id="list"></div>`;
+    return `<input class="inp" type="search" placeholder="Buscar producto" value="${esc(prodQ)}" oninput="prodQ=this.value;renderList()">
+      ${db.products.some(p => p.is_active) ? '<button class="btn" style="margin-bottom:12px" onclick="waPrices()">Mandar lista de precios por WhatsApp</button>' : ''}<div id="list"></div>`;
   }
 };
 const LISTS = {
@@ -240,13 +268,13 @@ const LISTS = {
       .sort(onlyDebt ? (a, b) => b.b - a.b : (a, b) => byName(a.c, b.c));
     return cs.map(({c, b}) => {
       const lo = lastOrder(c.id);
-      return `<div class="card row" onclick="openCustomer(${c.id})"><div><b>${esc(c.name)}</b><div class="muted">${lo ? 'Último pedido ' + fdate(lo.created_at) : 'Sin pedidos'}${c.is_active ? '' : ' · oculto'}</div></div><b class="amt ${b > 0 ? 'red' : 'green'}">${money(b)}</b></div>`;
+      return `<div class="card row" onclick="openCustomer(${c.id})"><div><b>${esc(c.name)}</b><div class="muted">${lo ? 'Último pedido ' + fdate(lo.created_at) : 'Sin pedidos'}${c.envases ? ` · ${c.envases} envases` : ''}${c.is_active ? '' : ' · oculto'}</div></div><b class="amt ${b > 0 ? 'red' : 'green'}">${money(b)}</b></div>`;
     }).join('') || empty(onlyDebt ? 'Nadie debe nada' : 'No hay clientes. Creá uno con el botón + de abajo');
   },
   productos() {
     const q = prodQ.trim().toLowerCase();
     return db.products.filter(p => !q || p.name.toLowerCase().includes(q)).sort(byName).map(p => `
-      <div class="card row"><div style="flex:1" onclick="editProduct(${p.id})"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}</div></div>
+      <div class="card row"><div style="flex:1" onclick="editProduct(${p.id})"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}${hasStock(p) ? ` · <span class="${p.stock <= 0 ? 'red' : ''}">stock ${fq(p.stock)}</span>` : ''}</div></div>
       <button class="btn sm ${p.is_active ? '' : 'danger'}" onclick="toggleProduct(${p.id})">${p.is_active ? 'Disponible' : 'Pausado'}</button></div>`).join('')
       || empty('Cargá tu primer producto con el botón + de abajo');
   }
@@ -276,6 +304,7 @@ function openOrder(id) {
     <div class="row"><b>${esc(c.name)}</b><span class="tag st-${o.status}">${STATUS[o.status]}</span></div>
     <div class="muted">${fdatetime(o.created_at)}${o.delivered_at ? ' · entregado ' + fdate(o.delivered_at) : ''}</div>
     <div class="card" style="margin-top:10px">${itemsOf(id).map(i => `<div class="hist"><span>${fq(i.quantity)}${USHORT[i.unit_snapshot]} ${esc(i.product_name_snapshot)}<br><small class="muted">${money(i.unit_price_snapshot)} c/u</small></span><b>${money(i.subtotal)}</b></div>`).join('')}
+      ${o.discount ? `<div class="hist"><span>Descuento</span><b>−${money(o.discount)}</b></div>` : ''}
       <div class="hist" style="border:0"><b>Total</b><b class="amt sum">${money(o.total_amount)}</b></div></div>
     ${o.notes ? `<div class="card"><small class="muted">Nota</small><div>${esc(o.notes)}</div></div>` : ''}
     ${pl ? `<div class="row"><span class="tag ${pl.ok ? 'ok' : 'debt'}">${pl.text}</span><span class="muted">${pf ? 'Pagó en este pedido ' + money(pf) : ''}</span></div>` : ''}
@@ -290,7 +319,7 @@ function openOrder(id) {
 function cancelOrder(id) {
   const pf = paidFor(id);
   if (!confirm(`¿Anular el pedido #${id}?` + (pf ? `\nLo que pagó (${money(pf)}) queda a favor del cliente.` : ''))) return;
-  order(id).status = 'cancelled'; save(); closeSheet(); toast(`Pedido #${id} anulado`);
+  order(id).status = 'cancelled'; moveStock(itemsOf(id), 1); save(); closeSheet(); toast(`Pedido #${id} anulado`);
 }
 
 // ---------- Selector de cliente (con alta rápida) ----------
@@ -318,8 +347,10 @@ function pickCreate() {
 
 // ---------- Nuevo pedido / Venta rápida ----------
 let d = null;
-function newOrder(walkin, cid) {
-  d = {walkin: !!walkin, cid: walkin ? WALKIN : (cid || null), qty: {}, status: walkin ? 'delivered' : 'pending', pay: walkin ? 'all' : 'none', part: '', method: 'cash', pq: ''};
+function newOrder(walkin, cid, fromOid) {
+  d = {walkin: !!walkin, cid: walkin ? WALKIN : (cid || null), qty: {}, status: walkin ? 'delivered' : 'pending', pay: walkin ? 'all' : 'none', part: '', method: 'cash', pq: '', disc: ''};
+  // Repetir: mismas cantidades, precios de hoy, solo productos disponibles
+  if (fromOid) itemsOf(fromOid).forEach(i => { if (prod(i.product_id)?.is_active) d.qty[i.product_id] = i.quantity; });
   openSheet(`<h2>Nuevo pedido</h2>
     <label class="chk"><input type="checkbox" ${walkin ? 'checked' : ''} onchange="setWalkin(this.checked)"> Venta rápida (Mostrador)</label>
     <div id="oCust"></div>
@@ -342,7 +373,7 @@ function oCust() {
 function oProds() {
   const q = d.pq.trim().toLowerCase();
   $('#oProds').innerHTML = db.products.filter(p => p.is_active && (!q || p.name.toLowerCase().includes(q))).sort(byName).map(p => `
-    <div class="prod"><div class="name"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}</div></div>
+    <div class="prod"><div class="name"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}${hasStock(p) ? ` · <span class="${p.stock <= 0 ? 'red' : ''}">quedan ${fq(p.stock)}</span>` : ''}</div></div>
     <div class="qty"><button onclick="bump(${p.id},-1)">−</button><input id="q${p.id}" inputmode="decimal" placeholder="0" value="${d.qty[p.id] ? fq(d.qty[p.id]) : ''}" onchange="setQty(${p.id},this.value)"><button onclick="bump(${p.id},1)">+</button></div></div>`).join('')
     || empty('No hay productos disponibles. Cargalos en la pestaña Productos.');
 }
@@ -354,9 +385,11 @@ function setQty(id, v) {
   oTot();
 }
 const draftLines = () => Object.entries(d.qty).map(([id, q]) => { const p = prod(+id); return {p, q, sub: Math.round(p.price * q)}; });
-function oTot() { $('#oTot').textContent = money(draftLines().reduce((s, l) => s + l.sub, 0)); }
+const draftSub = () => draftLines().reduce((s, l) => s + l.sub, 0);
+function oTot() { $('#oTot').textContent = money(Math.max(0, draftSub() - parseMoney(d.disc))); }
 function oOpts() {
-  $('#oOpts').innerHTML = `<h3>Estado</h3>${seg([['pending', 'Por armar'], ['delivered', 'Ya entregado']], d.status, "d.status='$';oOpts()")}
+  $('#oOpts').innerHTML = `<h3>Descuento</h3><input class="inp" inputmode="numeric" placeholder="$0" value="${esc(d.disc)}" oninput="d.disc=this.value;oTot()">
+    <h3>Estado</h3>${seg([['pending', 'Por armar'], ['delivered', 'Ya entregado']], d.status, "d.status='$';oOpts()")}
     <h3>¿Paga ahora?</h3>${seg([['none', 'No (fiado)'], ['part', 'Una parte'], ['all', 'Todo']], d.pay, "d.pay='$';oOpts()")}
     ${d.pay === 'part' ? `<input class="inp" inputmode="numeric" placeholder="¿Cuánto paga? $" value="${esc(d.part)}" oninput="d.part=this.value">` : ''}
     ${d.pay !== 'none' ? seg([['cash', 'Efectivo'], ['transfer', 'Transferencia']], d.method, "d.method='$';oOpts()") : ''}`;
@@ -365,15 +398,18 @@ function saveOrder() {
   const lines = draftLines();
   if (!d.cid) return alert('Elegí un cliente');
   if (!lines.length) return alert('Agregá al menos un producto');
-  const total = lines.reduce((s, l) => s + l.sub, 0);
+  const sub = lines.reduce((s, l) => s + l.sub, 0), discount = parseMoney(d.disc);
+  if (discount > sub) return alert('El descuento es mayor que el total');
+  const total = sub - discount;
   const amt = d.pay === 'all' ? total : d.pay === 'part' ? parseMoney(d.part) : 0;
   if (d.pay === 'part' && !amt) return alert('Poné cuánto paga');
   if (d.walkin && amt < total && !confirm(`Venta de mostrador sin pago completo: quedan ${money(total - amt)} sin cobrar y no aparecen en deudores. ¿Guardar igual?`)) return;
   const t = now();
-  const o = {id: nid('orders'), customer_id: d.cid, status: d.status, total_amount: total, notes: $('#oNotes').value.trim(), created_at: t, delivered_at: d.status === 'delivered' ? t : null};
+  const o = {id: nid('orders'), customer_id: d.cid, status: d.status, total_amount: total, discount, notes: $('#oNotes').value.trim(), created_at: t, delivered_at: d.status === 'delivered' ? t : null};
   db.orders.push(o);
   lines.forEach(l => db.order_items.push({id: nid('order_items'), order_id: o.id, product_id: l.p.id, product_name_snapshot: l.p.name,
-    unit_snapshot: l.p.unit, unit_price_snapshot: l.p.price, quantity: l.q, subtotal: l.sub}));
+    unit_snapshot: l.p.unit, unit_price_snapshot: l.p.price, cost_snapshot: l.p.cost ?? null, quantity: l.q, subtotal: l.sub}));
+  moveStock(itemsOf(o.id), -1);
   if (amt > 0) db.payments.push(mkPay(d.cid, o.id, amt, d.method));
   save(); closeSheet(); toast(`Pedido #${o.id} guardado`);
 }
@@ -437,15 +473,19 @@ function openCustomer(id) {
     <div class="stack">
       <button class="btn pri" onclick="newPayment(${id})">Registrar pago</button>
       <button class="btn" onclick="newOrder(false,${id})">Nuevo pedido</button>
+      ${lastOrder(id) ? `<button class="btn" onclick="newOrder(false,${id},${lastOrder(id).id})">Repetir último pedido</button>` : ''}
       ${c.phone && b > 0 ? `<button class="btn" onclick="waBalance(${id})">Recordar saldo por WhatsApp</button>` : ''}
       <button class="btn" onclick="editCustomer(${id})">Editar datos</button>
     </div>
+    <div class="card row"><span>Envases prestados</span><div class="qty"><button onclick="envase(${id},-1)" aria-label="Devolvió un envase">−</button><b style="min-width:40px;text-align:center">${c.envases || 0}</b><button onclick="envase(${id},1)" aria-label="Se llevó un envase">+</button></div></div>
     <h3>Historial</h3>
     ${h.map(e => e.o
       ? `<div class="hist ${e.o.status === 'cancelled' ? 'void' : ''}" onclick="openOrder(${e.o.id})"><span>Pedido #${e.o.id} · ${fdate(e.t)}<br><small class="muted">${STATUS[e.o.status]}</small></span><b class="amt">+${money(e.o.total_amount)}</b></div>`
       : `<div class="hist ${e.x.status === 'voided' ? 'void' : ''}" onclick="openPayment(${e.x.id})"><span>Pago ${e.x.method === 'cash' ? 'efectivo' : 'transferencia'} · ${fdate(e.t)}<br><small class="muted">${e.x.order_id ? 'Pedido #' + e.x.order_id : 'A cuenta'}${e.x.method === 'transfer' && !e.x.transfer_verified ? ' · sin verificar' : ''}${e.x.note ? ' · ' + esc(e.x.note) : ''}</small></span><b class="amt green">−${money(e.x.amount)}</b></div>`
     ).join('') || empty('Sin movimientos')}`);
 }
+// shortcut: contador sin historial de movimientos; si hace falta saber quién devolvió qué y cuándo, pasar a registros
+function envase(id, dir) { const c = cust(id); c.envases = Math.max(0, (c.envases || 0) + dir); save(); openCustomer(id); }
 function editCustomer(id) {
   const c = id ? cust(id) : {name: '', phone: '', notes: '', is_active: true};
   openSheet(`<h2>${id ? 'Editar' : 'Nuevo'} cliente</h2>
@@ -465,19 +505,41 @@ function saveCustomer(id) {
 // ---------- Productos ----------
 function editProduct(id) {
   const x = id ? prod(id) : {name: '', unit: 'litro', price: ''};
+  const parts = db.products.filter(p => p.id !== id && p.unit !== 'combo').sort(byName);
   openSheet(`<h2>${id ? 'Editar' : 'Nuevo'} producto</h2>
     <label>Nombre<input id="fName" class="inp" value="${esc(x.name)}"></label>
-    <label>Se vende por<select id="fUnit" class="inp">${Object.entries(UNITS).map(([k, l]) => `<option value="${k}" ${x.unit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label>Precio por unidad de venta ($)<input id="fPrice" class="inp" inputmode="numeric" value="${x.price}"></label>
+    <label>Se vende por<select id="fUnit" class="inp" onchange="fCombo()">${Object.entries(UNITS).map(([k, l]) => `<option value="${k}" ${x.unit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Precio por unidad de venta ($)<input id="fPrice" class="inp" inputmode="numeric" value="${x.price}" oninput="calcCost(1)"></label>
     ${id ? '<p class="muted">Cambiar el precio no modifica pedidos ya cargados.</p>' : ''}
+    <div id="fParts"><h3>Qué trae el combo</h3>${parts.map(p => `<div class="prod"><div class="name">${esc(p.name)}<div class="muted">${UNITS[p.unit]}</div></div><input id="fp${p.id}" class="inp" style="width:88px;margin:0" inputmode="decimal" placeholder="0" value="${(q => q ? fq(q) : '')(x.parts?.find(y => y.id === p.id)?.q)}"></div>`).join('') || empty('Primero cargá los productos sueltos')}</div>
+    <label id="fStockW">Stock (vacío = no controlar)<input id="fStock" class="inp" inputmode="decimal" value="${hasStock(x) ? fq(x.stock) : ''}"></label>
+    <h3>Costo</h3>
+    <div class="pair"><label>Pagué $<input id="fBuy" class="inp" inputmode="numeric" oninput="calcCost()"></label><label>por cantidad<input id="fBuyQ" class="inp" inputmode="decimal" placeholder="Ej: 20" oninput="calcCost()"></label></div>
+    <label>Costo por unidad de venta ($)<input id="fCost" class="inp" inputmode="numeric" value="${x.cost ?? ''}" oninput="calcCost(1)"></label>
+    <p class="muted" id="fMargin"></p>
     <button class="btn pri" onclick="saveProduct(${id || 0})">Guardar</button>`);
+  fCombo(); calcCost(1);
+}
+function fCombo() { const c = $('#fUnit').value === 'combo'; $('#fParts').classList.toggle('hidden', !c); $('#fStockW').classList.toggle('hidden', c); }
+function calcCost(keep) {
+  const buy = parseMoney($('#fBuy').value), q = parseQty($('#fBuyQ').value);
+  if (!keep && buy && q) $('#fCost').value = Math.round(buy / q);
+  const price = parseMoney($('#fPrice').value), cost = parseMoney($('#fCost').value);
+  $('#fMargin').innerHTML = price && cost ? `Ganás <b class="${price > cost ? 'green' : 'red'}">${money(price - cost)}</b> por unidad (${Math.round((price - cost) / price * 100)}% del precio)` : '';
 }
 function saveProduct(id) {
-  const name = $('#fName').value.trim(), price = parseMoney($('#fPrice').value);
+  const name = $('#fName').value.trim(), price = parseMoney($('#fPrice').value), unit = $('#fUnit').value;
   if (!name || !price) return alert('Completá nombre y precio');
+  const parts = unit === 'combo' ? db.products.filter(p => $('#fp' + p.id)).map(p => ({id: p.id, q: parseQty($('#fp' + p.id).value)})).filter(y => y.q) : [];
+  if (unit === 'combo' && !parts.length) return alert('Poné qué productos trae el combo');
+  const st = $('#fStock').value.trim(), cv = $('#fCost').value.trim();
+  // combo sin costo cargado: suma el costo de sus partes, si todas lo tienen
+  const pc = parts.map(y => prod(y.id).cost);
+  const cost = cv ? parseMoney(cv) : parts.length && pc.every(c => typeof c === 'number') ? Math.round(parts.reduce((s, y, k) => s + y.q * pc[k], 0)) : null;
   let x = prod(id);
   if (!x) { x = {id: nid('products'), is_active: true}; db.products.push(x); }
-  Object.assign(x, {name, unit: $('#fUnit').value, price, updated_at: now()});
+  Object.assign(x, {name, unit, price, cost, parts, stock: unit !== 'combo' && st ? r3(parseFloat(st.replace(',', '.'))) : null, updated_at: now()});
+  if (hasStock(x) && isNaN(x.stock)) x.stock = null;
   save(); closeSheet(); toast('Producto guardado');
 }
 function toggleProduct(id) { const x = prod(id); x.is_active = !x.is_active; x.updated_at = now(); save(); renderList(); }
@@ -488,12 +550,34 @@ function aliasLine() { return db.settings.payment_alias ? `\nAlias para transfer
 function waOrder(id) {
   const o = order(id), c = cust(o.customer_id), b = balance(c.id);
   const lines = itemsOf(id).map(i => `- ${fq(i.quantity)}${USHORT[i.unit_snapshot]} ${i.product_name_snapshot}: ${money(i.subtotal)}`).join('\n');
-  wa(c.phone, `¡${db.settings.whatsapp_greeting} ${c.name}! ${o.status === 'ready' ? 'Tu pedido ya está listo' : 'Te paso tu pedido'} (#${o.id}):\n${lines}\nTotal: ${money(o.total_amount)}`
+  wa(c.phone, `¡${db.settings.whatsapp_greeting} ${c.name}! ${o.status === 'ready' ? 'Tu pedido ya está listo' : 'Te paso tu pedido'} (#${o.id}):\n${lines}${o.discount ? `\nDescuento: -${money(o.discount)}` : ''}\nTotal: ${money(o.total_amount)}`
     + (b > 0 ? `\nSaldo a pagar: ${money(b)}${aliasLine()}` : ''));
+}
+// Sin teléfono: WhatsApp pregunta a quién mandarlo
+function waPrices() {
+  const ps = db.products.filter(p => p.is_active).sort(byName);
+  wa('', `*Lista de precios - ${db.settings.business_name}*\n` + ps.map(p => `- ${p.name}: ${money(p.price)} / ${UNITS[p.unit]}`).join('\n') + aliasLine());
 }
 function waBalance(id) {
   const c = cust(id);
   wa(c.phone, `¡${db.settings.whatsapp_greeting} ${c.name}! Te recuerdo que tenés un saldo pendiente de ${money(balance(id))}.${aliasLine()}\n¡Gracias!`);
+}
+
+// ---------- Reportes ----------
+function openReports() {
+  const cur = monthOf(Date.now()), ms = [0, 1, 2, 3, 4, 5].map(k => ({m: cur - k, ...monthStats(cur - k)}));
+  const top = Math.max(1, ...ms.map(x => x.sold));
+  const label = m => new Date(Math.floor(m / 12), m % 12).toLocaleDateString('es-AR', {month: 'long', year: 'numeric'});
+  const byProd = {};
+  ms[0].items.forEach(i => { const k = i.product_name_snapshot; byProd[k] = byProd[k] || {q: 0, s: 0, u: i.unit_snapshot}; byProd[k].q += i.quantity; byProd[k].s += i.subtotal; });
+  const best = Object.entries(byProd).sort((a, b) => b[1].s - a[1].s).slice(0, 8), bestTop = Math.max(1, ...best.map(b => b[1].s));
+  openSheet(`<h2>Reportes</h2>
+    <div class="pair"><div class="card stat"><small>Vendido este mes</small><b>${money(ms[0].sold)}</b></div><div class="card stat"><small>Ganancia estimada</small><b class="${ms[0].profit < 0 ? 'red' : 'green'}">${money(ms[0].profit)}</b></div></div>
+    ${ms[0].missingCost ? `<p class="muted">${ms[0].missingCost === 1 ? '1 ítem sin costo cargado no entra' : ms[0].missingCost + ' ítems sin costo cargado no entran'} en la ganancia. Cargá el costo en cada producto.</p>` : ''}
+    <h3>Lo más vendido este mes</h3>
+    <div class="card">${best.map(([n, b]) => `<div style="margin-bottom:12px"><div class="row"><span>${esc(n)} <small class="muted">${fq(b.q)}${USHORT[b.u]}</small></span><b>${money(b.s)}</b></div><div class="meter"><i style="width:${b.s / bestTop * 100}%"></i></div></div>`).join('') || empty('Todavía no hay ventas este mes')}</div>
+    <h3>Últimos 6 meses</h3>
+    <div class="card">${ms.map(x => `<div style="margin-bottom:12px"><div class="row"><span>${label(x.m).replace(/^./, ch => ch.toUpperCase())}</span><b>${money(x.sold)}</b></div><div class="meter"><i style="width:${x.sold / top * 100}%"></i></div><div class="muted">Cobrado ${money(x.paid)} · Ganancia ${money(x.profit)}</div></div>`).join('')}</div>`);
 }
 
 // ---------- Ajustes y backup ----------
@@ -556,6 +640,20 @@ function selfTest() {
     db.orders.push({id: nid('orders'), customer_id: WALKIN, status: 'delivered', total_amount: 999, created_at: t});
     console.assert(streetMoney() === 0, 'mostrador fuera de deudores');
     console.assert(parseQty('1,5') === 1.5 && parseMoney('15.000') === 15000 && normPhone('11 2345-6789') === '5491123456789', 'parseo');
+    const a = {id: nid('products'), name: 'Lavandina', unit: 'litro', price: 1000, cost: 400, stock: 10, is_active: true};
+    const b = {id: nid('products'), name: 'Detergente', unit: 'litro', price: 2000, stock: 5, is_active: true};
+    const k = {id: nid('products'), name: 'Combo', unit: 'combo', price: 2500, parts: [{id: a.id, q: 2}, {id: b.id, q: 0.5}], stock: null, is_active: true};
+    db.products.push(a, b, k);
+    const it = [{product_id: a.id, quantity: 1.5}, {product_id: k.id, quantity: 2}];
+    moveStock(it, -1);
+    console.assert(a.stock === 4.5 && b.stock === 4, 'stock con combo');
+    moveStock(it, 1);
+    console.assert(a.stock === 10 && b.stock === 5 && k.stock === null, 'anular devuelve stock');
+    const o2 = {id: nid('orders'), customer_id: c.id, status: 'delivered', total_amount: 1500, discount: 500, created_at: t};
+    db.orders.push(o2);
+    db.order_items.push({id: 1, order_id: o2.id, quantity: 2, subtotal: 2000, cost_snapshot: 400}, {id: 2, order_id: o2.id, quantity: 1, subtotal: 999, cost_snapshot: null});
+    const ms = monthStats(monthOf(t));
+    console.assert(ms.profit === 2000 - 800 - 500 && ms.missingCost === 1 && ms.sold === 1500 + 999, 'reporte del mes');
     console.log('selfTest terminado');
   } finally { db = keep; }
 }
