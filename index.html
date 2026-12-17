@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f4ee">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mi Negocio</title>
+<style>
+*{box-sizing:border-box}
+/* Mundo: cuaderno de almacén. Papel cálido, birome azul, rojo solo para lo que se debe */
+:root{--bg:#f7f4ee;--card:#fdfbf7;--raised:#efe9df;--ink:#1f1b16;--ink2:#5e554a;--muted:#7b7266;--line:rgba(31,27,22,.10);--acc:#2747c9;--acc-soft:#e6eaf8;--red:#b42318;--red-soft:#f8e4e1;--green:#16794a;--green-soft:#e2f1e8;--amber:#7a5200;--amber-soft:#f7ecd2;--ease:cubic-bezier(.22,1,.36,1)}
+body{margin:0;font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--ink);padding-bottom:112px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),transform .12s var(--ease)}
+button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+b{font-weight:600}
+.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;padding-top:calc(8px + env(safe-area-inset-top));background:var(--bg);border-bottom:1px solid var(--line)}
+header h1{font-size:20px;font-weight:600;margin:0}
+#gear{background:none;border:0;color:var(--ink2);font-size:15px;font-weight:500;min-height:48px;padding:0 12px}
+main{padding:16px;max-width:640px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:8px 0 8px;font-size:13px;line-height:16px;font-weight:500;color:var(--muted)}
+nav button.on{color:var(--acc)}
+#fab{color:var(--acc)}
+#fab .plus{display:flex;align-items:center;justify-content:center;width:60px;height:60px;margin-top:-28px;border-radius:50%;background:var(--acc);color:#fff;border:4px solid var(--card);box-shadow:0 4px 12px rgba(31,27,22,.16)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.stat small{display:block;color:var(--ink2);font-size:15px}
+.stat b{font-size:28px;line-height:1.2;display:block;margin-top:4px}
+.stat.hero b{font-size:40px}
+.stat .sub{display:block;margin-top:8px;color:var(--muted);font-size:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair .card{margin-bottom:12px}
+/* Firma: doble raya bajo los totales, como la suma en el cuaderno */
+.sum{text-decoration:underline double;text-decoration-thickness:1px;text-underline-offset:8px;text-decoration-color:currentColor}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
+.stack{display:grid;gap:8px;margin:12px 0}
+.btn{display:block;width:100%;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px;font-weight:500;padding:8px 12px;text-align:center}
+.btn:hover{background:var(--raised)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.pri:hover{background:#1f3cab}
+.btn.danger{color:var(--red)}
+.btn.sm{min-height:44px;width:auto;display:inline-block;padding:8px 16px;font-size:15px;flex:none}
+.btn.left{text-align:left;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row+.row{margin-top:8px}
+.muted{color:var(--muted);font-size:15px}
+.red{color:var(--red)}.green{color:var(--green)}
+.amt{font-size:20px}
+.tag{font-size:14px;font-weight:500;padding:4px 8px;border-radius:6px;background:var(--raised);color:var(--ink2);white-space:nowrap}
+.tag.ok{background:var(--green-soft);color:var(--green)}.tag.debt{background:var(--red-soft);color:var(--red)}
+.st-pending{background:var(--amber-soft);color:var(--amber)}.st-ready{background:var(--acc-soft);color:var(--acc)}.st-cancelled{text-decoration:line-through}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 16px;font-size:15px;font-weight:500}
+.chips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.inp{display:block;width:100%;min-height:52px;font-size:17px;padding:12px;border:1px solid var(--line);border-radius:10px;margin:4px 0 12px;background:var(--card)}
+label{font-size:15px;color:var(--ink2)}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;min-height:52px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:16px;font-weight:500;padding:4px}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#sheet{position:fixed;inset:0;z-index:10}
+.hidden{display:none!important}
+.sheet-bg{position:absolute;inset:0;background:rgba(31,27,22,.4)}
+.sheet-body{position:absolute;left:0;right:0;bottom:0;max-height:94vh;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:4px 16px calc(112px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;animation:rise .32s var(--ease)}
+@keyframes rise{from{transform:translateY(12px);opacity:0}}
+.close{position:sticky;top:0;display:flex;justify-content:flex-end;background:var(--bg);z-index:1}
+.close button{border:0;background:none;font-size:15px;font-weight:500;color:var(--ink2);min-height:44px;padding:0 8px}
+.prod{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prod .name{flex:1;min-width:0}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:24px;font-weight:500;line-height:1}
+.qty input{width:56px;height:48px;text-align:center;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:12px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:11}
+.bar b{font-size:28px;flex:1}.bar .btn{width:auto;flex:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:144px;background:var(--ink);color:var(--card);padding:12px 16px;border-radius:10px;z-index:30;white-space:nowrap}
+.hist{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hist .amt{font-size:17px;font-weight:600}
+.void{opacity:.5;text-decoration:line-through}
+.warn{background:var(--amber-soft);border-color:rgba(122,82,0,.18)}
+h2{font-size:20px;font-weight:500;margin:16px 0 8px}h3{font-size:15px;font-weight:500;margin:20px 0 8px;color:var(--ink2)}
+.saldo{font-size:40px;font-weight:600;line-height:1.2;margin:4px 0 12px}
+label.chk{display:flex;align-items:center;gap:12px;min-height:52px;font-size:17px;color:var(--ink)}
+label.chk input{width:24px;height:24px;accent-color:var(--acc)}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><button id="gear" onclick="openSettings()">Ajustes</button></header>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-tab="inicio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Inicio</span></button>
+  <button data-tab="pedidos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span>Pedidos</span></button>
+  <button id="fab" onclick="fab()" aria-label="Agregar"><span class="plus"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4v20M4 14h20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span id="fabLabel">Pedido</span></button>
+  <button data-tab="clientes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
+  <button data-tab="productos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.004 0L20.7 7"/><path d="m7.5 4.27 9 5.16"/></svg><span>Productos</span></button>
+</nav>
+<div id="sheet" class="hidden"><div class="sheet-bg" onclick="closeSheet()"></div><div class="sheet-body" id="sheetBody"></div></div>
+<script>
+// ---------- Datos ----------
+const KEY = 'negocio_db_v1', WALKIN = 1;
+const UNITS = {litro: 'Litro', unidad: 'Unidad', kg: 'Kg', bidon_5l: 'Bidón 5L'};
+const USHORT = {litro: ' L', unidad: ' u.', kg: ' kg', bidon_5l: ' bidón'};
+const STEP = {litro: 0.5, kg: 0.5, unidad: 1, bidon_5l: 1};
+const STATUS = {pending: 'Por armar', ready: 'Listo', delivered: 'Entregado', cancelled: 'Anulado'};
+const NEXT = {pending: 'ready', ready: 'delivered'};
+
+function blank() {
+  return {
+    customers: [{id: WALKIN, name: 'Mostrador / Consumidor final', phone: '', notes: '', is_walkin: true, is_active: true, created_at: now()}],
+    products: [], orders: [], order_items: [], payments: [],
+    settings: {business_name: 'Mi Negocio', payment_alias: '', whatsapp_greeting: 'Hola', last_backup_at: null},
+    seq: {customers: WALKIN, products: 0, orders: 100, order_items: 0, payments: 0}
+  };
+}
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.customers) return d; } catch (e) {} return blank(); }
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function nid(t) { return ++db.seq[t]; }
+function now() { return new Date().toISOString(); }
+let db = load();
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const money = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-AR');
+const fq = q => Number(q).toLocaleString('es-AR', {maximumFractionDigits: 3});
+const fdate = s => new Date(s).toLocaleDateString('es-AR', {day: '2-digit', month: '2-digit'});
+const fdatetime = s => new Date(s).toLocaleString('es-AR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const byName = (a, b) => a.name.localeCompare(b.name);
+const byDateDesc = (a, b) => b.created_at.localeCompare(a.created_at);
+const parseMoney = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0; // "15.000" -> 15000
+const parseQty = v => { const x = parseFloat(String(v).replace(',', '.')); return x > 0 ? Math.round(x * 1000) / 1000 : 0; };
+// shortcut: solo completa números argentinos de 10 dígitos (área+número); otros formatos se guardan tal cual
+const normPhone = v => { const p = String(v).replace(/\D/g, ''); return p.length === 10 ? '549' + p : p; };
+const cust = id => db.customers.find(c => c.id === id);
+const prod = id => db.products.find(p => p.id === id);
+const order = id => db.orders.find(o => o.id === id);
+const itemsOf = oid => db.order_items.filter(i => i.order_id === oid);
+const empty = m => `<p class="muted" style="text-align:center;padding:24px 8px">${m}</p>`;
+
+// ---------- Reglas de negocio (el saldo se calcula, nunca se guarda) ----------
+function balance(cid) {
+  const debt = db.orders.filter(o => o.customer_id === cid && o.status !== 'cancelled').reduce((s, o) => s + o.total_amount, 0);
+  const paid = db.payments.filter(p => p.customer_id === cid && p.status === 'valid').reduce((s, p) => s + p.amount, 0);
+  return debt - paid;
+}
+const streetMoney = () => db.customers.filter(c => !c.is_walkin).reduce((s, c) => s + Math.max(0, balance(c.id)), 0);
+function cashToday() {
+  const ps = db.payments.filter(p => p.status === 'valid' && sameDay(p.paid_at, Date.now()));
+  const sum = m => ps.filter(p => !m || p.method === m).reduce((s, p) => s + p.amount, 0);
+  return {total: sum(), cash: sum('cash'), transfer: sum('transfer')};
+}
+const paidFor = oid => db.payments.filter(p => p.order_id === oid && p.status === 'valid').reduce((s, p) => s + p.amount, 0);
+function payLabel(o) {
+  if (o.status === 'cancelled') return null;
+  const b = balance(o.customer_id);
+  if (paidFor(o.id) >= o.total_amount || b <= 0) return {ok: true, text: 'Pagado'};
+  return {ok: false, text: 'Cuenta cte. ' + money(b)};
+}
+const lastOrder = cid => db.orders.filter(o => o.customer_id === cid && o.status !== 'cancelled').sort(byDateDesc)[0];
+function mkPay(cid, oid, amount, method, note, verified) {
+  return {id: nid('payments'), customer_id: cid, order_id: oid || null, amount, method,
+    transfer_verified: method === 'cash' || !!verified, status: 'valid', note: note || '', paid_at: now()};
+}
+function newCust(name, phone) {
+  const c = {id: nid('customers'), name, phone: phone || '', notes: '', is_walkin: false, is_active: true, created_at: now()};
+  db.customers.push(c); return c;
+}
+
+// ---------- Navegación ----------
+let tab = 'inicio', orderFilter = 'all', custQ = '', onlyDebt = false, prodQ = '';
+function go(t) { tab = t; window.scrollTo(0, 0); render(); }
+function render() {
+  $('#title').textContent = db.settings.business_name;
+  document.title = db.settings.business_name;
+  document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#fabLabel').textContent = {productos: 'Producto', clientes: 'Cliente'}[tab] || 'Pedido';
+  $('#view').innerHTML = VIEWS[tab]();
+  renderList();
+}
+function renderList() { if (LISTS[tab]) $('#list').innerHTML = LISTS[tab](); }
+function fab() { tab === 'productos' ? editProduct(0) : tab === 'clientes' ? editCustomer(0) : newOrder(false); }
+
+function openSheet(html) {
+  const sh = $('#sheet');
+  if (sh.classList.contains('hidden')) { history.pushState({sheet: 1}, ''); sh.classList.remove('hidden'); }
+  $('#sheetBody').innerHTML = `<div class="close"><button onclick="closeSheet()">Cerrar</button></div>` + html;
+  $('#sheetBody').scrollTop = 0;
+}
+// El botón "atrás" del celular cierra la ventana en vez de salir de la app
+function closeSheet() { if (!$('#sheet').classList.contains('hidden')) history.back(); }
+addEventListener('popstate', () => { $('#sheet').classList.add('hidden'); render(); });
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+function seg(opts, cur, tpl) { return `<div class="seg">${opts.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" onclick="${tpl.replace('$', k)}">${l}</button>`).join('')}</div>`; }
+
+// ---------- Pantallas ----------
+const VIEWS = {
+  inicio() {
+    const c = cashToday(), s = db.settings;
+    const debtors = db.customers.filter(x => !x.is_walkin && balance(x.id) > 0).length;
+    const pend = db.orders.filter(o => o.status === 'pending' || o.status === 'ready').sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const days = s.last_backup_at ? Math.floor((Date.now() - new Date(s.last_backup_at)) / 864e5) : null;
+    const warn = db.orders.length && (days === null || days >= 7)
+      ? `<div class="card warn" onclick="openSettings()"><b>${days === null ? 'Nunca hiciste un backup' : `Hace ${days} días que no hacés backup`}</b><div class="muted">Los datos están solo en este celular. Tocá acá para guardarlos.</div></div>` : '';
+    return `${warn}
+      <div class="card stat hero" onclick="onlyDebt=true;go('clientes')"><small>Por cobrar</small><b class="red"><span class="sum">${money(streetMoney())}</span></b><span class="sub">Plata en la calle · ${debtors} ${debtors === 1 ? 'cliente debe' : 'clientes deben'}</span></div>
+      <div class="pair">
+        <div class="card stat"><small>Cobrado hoy</small><b>${money(c.total)}</b><span class="sub">Efectivo ${money(c.cash)}<br>Transf. ${money(c.transfer)}</span></div>
+        <div class="card stat" onclick="orderFilter='pending';go('pedidos')"><small>Por armar</small><b>${db.orders.filter(o => o.status === 'pending').length}</b><span class="sub">pedidos</span></div>
+      </div>
+      <div class="quick">
+        <button class="btn pri" onclick="newOrder(false)">Nuevo pedido</button>
+        <button class="btn" onclick="newOrder(true)">Venta rápida</button>
+        <button class="btn" onclick="newPayment()">Registrar pago</button>
+      </div>
+      <h2>Para armar o entregar</h2>
+      ${pend.slice(0, 15).map(orderCard).join('') || empty('No hay pedidos pendientes')}`;
+  },
+  pedidos() {
+    const f = [['all', 'Todos'], ['pending', 'Por armar'], ['ready', 'Listos'], ['delivered', 'Entregados'], ['cancelled', 'Anulados']];
+    return `<div class="chips">${f.map(([k, l]) => `<button class="${orderFilter === k ? 'on' : ''}" onclick="orderFilter='${k}';render()">${l}</button>`).join('')}</div><div id="list"></div>`;
+  },
+  clientes() {
+    return `<input class="inp" type="search" placeholder="Buscar por nombre o teléfono" value="${esc(custQ)}" oninput="custQ=this.value;renderList()">
+      <label class="chk"><input type="checkbox" ${onlyDebt ? 'checked' : ''} onchange="onlyDebt=this.checked;renderList()"> Solo con deuda</label><div id="list"></div>`;
+  },
+  productos() {
+    return `<input class="inp" type="search" placeholder="Buscar producto" value="${esc(prodQ)}" oninput="prodQ=this.value;renderList()"><div id="list"></div>`;
+  }
+};
+const LISTS = {
+  pedidos() {
+    return db.orders.filter(o => orderFilter === 'all' || o.status === orderFilter).sort(byDateDesc).map(orderCard).join('') || empty('No hay pedidos');
+  },
+  clientes() {
+    const q = custQ.trim().toLowerCase();
+    const cs = db.customers.filter(c => !c.is_walkin).map(c => ({c, b: balance(c.id)}))
+      .filter(x => (onlyDebt ? x.b > 0 : x.c.is_active) && (!q || x.c.name.toLowerCase().includes(q) || x.c.phone.includes(q)))
+      .sort(onlyDebt ? (a, b) => b.b - a.b : (a, b) => byName(a.c, b.c));
+    return cs.map(({c, b}) => {
+      const lo = lastOrder(c.id);
+      return `<div class="card row" onclick="openCustomer(${c.id})"><div><b>${esc(c.name)}</b><div class="muted">${lo ? 'Último pedido ' + fdate(lo.created_at) : 'Sin pedidos'}${c.is_active ? '' : ' · oculto'}</div></div><b class="amt ${b > 0 ? 'red' : 'green'}">${money(b)}</b></div>`;
+    }).join('') || empty(onlyDebt ? 'Nadie debe nada' : 'No hay clientes. Creá uno con el botón + de abajo');
+  },
+  productos() {
+    const q = prodQ.trim().toLowerCase();
+    return db.products.filter(p => !q || p.name.toLowerCase().includes(q)).sort(byName).map(p => `
+      <div class="card row"><div style="flex:1" onclick="editProduct(${p.id})"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}</div></div>
+      <button class="btn sm ${p.is_active ? '' : 'danger'}" onclick="toggleProduct(${p.id})">${p.is_active ? 'Disponible' : 'Pausado'}</button></div>`).join('')
+      || empty('Cargá tu primer producto con el botón + de abajo');
+  }
+};
+
+function orderCard(o) {
+  const c = cust(o.customer_id), pl = payLabel(o);
+  const sum = itemsOf(o.id).map(i => `${fq(i.quantity)}${USHORT[i.unit_snapshot]} ${i.product_name_snapshot}`).join(', ');
+  return `<div class="card" onclick="openOrder(${o.id})">
+    <div class="row"><b>${esc(c.name)}</b><span class="muted">#${o.id} · ${fdate(o.created_at)}</span></div>
+    <div class="muted">${esc(sum)}</div>
+    <div class="row"><b class="amt">${money(o.total_amount)}</b>${pl ? `<span class="tag ${pl.ok ? 'ok' : 'debt'}">${pl.text}</span>` : ''}</div>
+    <div class="row"><span class="tag st-${o.status}">${STATUS[o.status]}</span>${NEXT[o.status] ? `<button class="btn sm" onclick="event.stopPropagation();advance(${o.id})">Marcar ${STATUS[NEXT[o.status]].toLowerCase()}</button>` : ''}</div>
+  </div>`;
+}
+function advance(id, fromSheet) {
+  const o = order(id); o.status = NEXT[o.status];
+  if (o.status === 'delivered') o.delivered_at = now();
+  save(); render(); toast(`Pedido #${id}: ${STATUS[o.status]}`);
+  if (fromSheet) openOrder(id);
+}
+
+// ---------- Detalle de pedido ----------
+function openOrder(id) {
+  const o = order(id), c = cust(o.customer_id), pl = payLabel(o), pf = paidFor(id), on = o.status !== 'cancelled';
+  openSheet(`<h2>Pedido #${o.id}</h2>
+    <div class="row"><b>${esc(c.name)}</b><span class="tag st-${o.status}">${STATUS[o.status]}</span></div>
+    <div class="muted">${fdatetime(o.created_at)}${o.delivered_at ? ' · entregado ' + fdate(o.delivered_at) : ''}</div>
+    <div class="card" style="margin-top:10px">${itemsOf(id).map(i => `<div class="hist"><span>${fq(i.quantity)}${USHORT[i.unit_snapshot]} ${esc(i.product_name_snapshot)}<br><small class="muted">${money(i.unit_price_snapshot)} c/u</small></span><b>${money(i.subtotal)}</b></div>`).join('')}
+      <div class="hist" style="border:0"><b>Total</b><b class="amt sum">${money(o.total_amount)}</b></div></div>
+    ${o.notes ? `<div class="card"><small class="muted">Nota</small><div>${esc(o.notes)}</div></div>` : ''}
+    ${pl ? `<div class="row"><span class="tag ${pl.ok ? 'ok' : 'debt'}">${pl.text}</span><span class="muted">${pf ? 'Pagó en este pedido ' + money(pf) : ''}</span></div>` : ''}
+    <div class="stack">
+      ${NEXT[o.status] ? `<button class="btn pri" onclick="advance(${id},true)">Marcar ${STATUS[NEXT[o.status]].toLowerCase()}</button>` : ''}
+      ${on ? `<button class="btn" onclick="newPayment(${c.id},${id})">Registrar pago</button>` : ''}
+      ${c.phone && !c.is_walkin ? `<button class="btn" onclick="waOrder(${id})">Avisar por WhatsApp</button>` : ''}
+      ${!c.is_walkin ? `<button class="btn" onclick="openCustomer(${c.id})">Ver cliente</button>` : ''}
+      ${on ? `<button class="btn danger" onclick="cancelOrder(${id})">Anular pedido</button>` : ''}
+    </div>`);
+}
+function cancelOrder(id) {
+  const pf = paidFor(id);
+  if (!confirm(`¿Anular el pedido #${id}?` + (pf ? `\nLo que pagó (${money(pf)}) queda a favor del cliente.` : ''))) return;
+  order(id).status = 'cancelled'; save(); closeSheet(); toast(`Pedido #${id} anulado`);
+}
+
+// ---------- Selector de cliente (con alta rápida) ----------
+let pickQ = '', pickCb = null;
+function picker(cb) {
+  pickQ = ''; pickCb = cb;
+  return `<input class="inp" type="search" placeholder="Buscar cliente (nombre o teléfono)" oninput="pickQ=this.value;$('#pickRes').innerHTML=pickRes()"><div id="pickRes">${pickRes()}</div>`;
+}
+function pickRes() {
+  const q = pickQ.trim().toLowerCase();
+  const cs = db.customers.filter(c => !c.is_walkin && c.is_active && (!q || c.name.toLowerCase().includes(q) || c.phone.includes(q))).sort(byName).slice(0, 8);
+  return cs.map(c => `<button class="btn left" onclick="pickCb(${c.id})"><span>${esc(c.name)}</span><span class="muted">${money(balance(c.id))}</span></button>`).join('')
+    + `<button class="btn" onclick="pickNewForm()">+ Crear cliente${q ? ' "' + esc(pickQ.trim()) + '"' : ''}</button>`;
+}
+function pickNewForm() {
+  $('#pickRes').innerHTML = `<div class="card"><input id="nName" class="inp" placeholder="Nombre o apodo" value="${esc(pickQ.trim())}">
+    <input id="nPhone" class="inp" inputmode="tel" placeholder="WhatsApp (opcional, ej: 1123456789)">
+    <button class="btn pri" onclick="pickCreate()">Crear y elegir</button></div>`;
+  $('#nName').focus();
+}
+function pickCreate() {
+  const n = $('#nName').value.trim(); if (!n) return alert('Poné un nombre');
+  const c = newCust(n, normPhone($('#nPhone').value)); save(); pickCb(c.id);
+}
+
+// ---------- Nuevo pedido / Venta rápida ----------
+let d = null;
+function newOrder(walkin, cid) {
+  d = {walkin: !!walkin, cid: walkin ? WALKIN : (cid || null), qty: {}, status: walkin ? 'delivered' : 'pending', pay: walkin ? 'all' : 'none', part: '', method: 'cash', pq: ''};
+  openSheet(`<h2>Nuevo pedido</h2>
+    <label class="chk"><input type="checkbox" ${walkin ? 'checked' : ''} onchange="setWalkin(this.checked)"> Venta rápida (Mostrador)</label>
+    <div id="oCust"></div>
+    <h3>Productos</h3>
+    <input class="inp" type="search" placeholder="Buscar producto" oninput="d.pq=this.value;oProds()">
+    <div id="oProds"></div>
+    <h3>Notas</h3><input id="oNotes" class="inp" placeholder="Ej: trae envase, pasa a la tarde">
+    <div id="oOpts"></div>
+    <div class="bar"><b id="oTot"></b><button class="btn pri" onclick="saveOrder()">Guardar</button></div>`);
+  oCust(); oProds(); oOpts(); oTot();
+}
+function setWalkin(v) { d.walkin = v; d.cid = v ? WALKIN : null; d.pay = v ? 'all' : 'none'; d.status = v ? 'delivered' : 'pending'; oCust(); oOpts(); }
+function oCust() {
+  const el = $('#oCust');
+  if (d.walkin) { el.innerHTML = ''; return; }
+  if (!d.cid) { el.innerHTML = picker(id => { d.cid = id; oCust(); }); return; }
+  const c = cust(d.cid);
+  el.innerHTML = `<div class="card row"><div><b>${esc(c.name)}</b><div class="muted">Saldo ${money(balance(c.id))}</div></div><button class="btn sm" onclick="d.cid=null;oCust()">Cambiar</button></div>`;
+}
+function oProds() {
+  const q = d.pq.trim().toLowerCase();
+  $('#oProds').innerHTML = db.products.filter(p => p.is_active && (!q || p.name.toLowerCase().includes(q))).sort(byName).map(p => `
+    <div class="prod"><div class="name"><b>${esc(p.name)}</b><div class="muted">${money(p.price)} / ${UNITS[p.unit]}</div></div>
+    <div class="qty"><button onclick="bump(${p.id},-1)">−</button><input id="q${p.id}" inputmode="decimal" placeholder="0" value="${d.qty[p.id] ? fq(d.qty[p.id]) : ''}" onchange="setQty(${p.id},this.value)"><button onclick="bump(${p.id},1)">+</button></div></div>`).join('')
+    || empty('No hay productos disponibles. Cargalos en la pestaña Productos.');
+}
+function bump(id, dir) { setQty(id, (d.qty[id] || 0) + dir * STEP[prod(id).unit]); }
+function setQty(id, v) {
+  const q = parseQty(v);
+  if (q) d.qty[id] = q; else delete d.qty[id];
+  const el = $('#q' + id); if (el) el.value = q ? fq(q) : '';
+  oTot();
+}
+const draftLines = () => Object.entries(d.qty).map(([id, q]) => { const p = prod(+id); return {p, q, sub: Math.round(p.price * q)}; });
+function oTot() { $('#oTot').textContent = money(draftLines().reduce((s, l) => s + l.sub, 0)); }
+function oOpts() {
+  $('#oOpts').innerHTML = `<h3>Estado</h3>${seg([['pending', 'Por armar'], ['delivered', 'Ya entregado']], d.status, "d.status='$';oOpts()")}
+    <h3>¿Paga ahora?</h3>${seg([['none', 'No (fiado)'], ['part', 'Una parte'], ['all', 'Todo']], d.pay, "d.pay='$';oOpts()")}
+    ${d.pay === 'part' ? `<input class="inp" inputmode="numeric" placeholder="¿Cuánto paga? $" value="${esc(d.part)}" oninput="d.part=this.value">` : ''}
+    ${d.pay !== 'none' ? seg([['cash', 'Efectivo'], ['transfer', 'Transferencia']], d.method, "d.method='$';oOpts()") : ''}`;
+}
+function saveOrder() {
+  const lines = draftLines();
+  if (!d.cid) return alert('Elegí un cliente');
+  if (!lines.length) return alert('Agregá al menos un producto');
+  const total = lines.reduce((s, l) => s + l.sub, 0);
+  const amt = d.pay === 'all' ? total : d.pay === 'part' ? parseMoney(d.part) : 0;
+  if (d.pay === 'part' && !amt) return alert('Poné cuánto paga');
+  if (d.walkin && amt < total && !confirm(`Venta de mostrador sin pago completo: quedan ${money(total - amt)} sin cobrar y no aparecen en deudores. ¿Guardar igual?`)) return;
+  const t = now();
+  const o = {id: nid('orders'), customer_id: d.cid, status: d.status, total_amount: total, notes: $('#oNotes').value.trim(), created_at: t, delivered_at: d.status === 'delivered' ? t : null};
+  db.orders.push(o);
+  lines.forEach(l => db.order_items.push({id: nid('order_items'), order_id: o.id, product_id: l.p.id, product_name_snapshot: l.p.name,
+    unit_snapshot: l.p.unit, unit_price_snapshot: l.p.price, quantity: l.q, subtotal: l.sub}));
+  if (amt > 0) db.payments.push(mkPay(d.cid, o.id, amt, d.method));
+  save(); closeSheet(); toast(`Pedido #${o.id} guardado`);
+}
+
+// ---------- Pagos ----------
+let p = null;
+function newPayment(cid, oid) {
+  p = {cid: cid || null, oid: oid || null, method: 'cash'};
+  openSheet(`<h2>Registrar pago</h2><div id="payCust"></div>
+    <label>Monto<input id="pAmt" class="inp" inputmode="numeric" placeholder="$"></label>
+    <div id="pMeth"></div>
+    <input id="pNote" class="inp" placeholder="Nota (opcional)">
+    <button class="btn pri" onclick="savePayment()">Guardar pago</button>`);
+  payCust(); payMeth();
+}
+function payCust() {
+  if (!p.cid) { $('#payCust').innerHTML = picker(id => { p.cid = id; payCust(); }); return; }
+  const c = cust(p.cid), b = balance(p.cid), o = p.oid && order(p.oid);
+  const def = Math.max(0, o ? Math.min(o.total_amount - paidFor(o.id), b) : b);
+  $('#payCust').innerHTML = `<div class="card row"><div><b>${esc(c.name)}</b><div class="muted">Saldo ${money(b)}${o ? ' · Pedido #' + o.id : ' · pago a cuenta'}</div></div>${p.oid ? '' : `<button class="btn sm" onclick="p.cid=null;payCust()">Cambiar</button>`}</div>`;
+  $('#pAmt').value = def || '';
+}
+function payMeth() {
+  $('#pMeth').innerHTML = seg([['cash', 'Efectivo'], ['transfer', 'Transferencia']], p.method, "p.method='$';payMeth()")
+    + (p.method === 'transfer' ? `<label class="chk"><input type="checkbox" id="pVer"> Ya vi la plata acreditada</label>` : '');
+}
+function savePayment() {
+  const amt = parseMoney($('#pAmt').value);
+  if (!p.cid) return alert('Elegí un cliente');
+  if (!amt) return alert('Poné el monto');
+  db.payments.push(mkPay(p.cid, p.oid, amt, p.method, $('#pNote').value.trim(), $('#pVer')?.checked));
+  save(); toast('Pago de ' + money(amt) + ' registrado');
+  cust(p.cid).is_walkin ? closeSheet() : (render(), openCustomer(p.cid));
+}
+function openPayment(id) {
+  const x = db.payments.find(y => y.id === id), valid = x.status === 'valid';
+  openSheet(`<h2>Pago ${money(x.amount)}</h2>
+    <div class="card"><div>${x.method === 'cash' ? 'Efectivo' : 'Transferencia' + (x.transfer_verified ? ' (verificada)' : ' (sin verificar)')}</div>
+    <div class="muted">${fdatetime(x.paid_at)} · ${x.order_id ? 'Pedido #' + x.order_id : 'A cuenta'}${valid ? '' : ' · ANULADO'}</div>${x.note ? `<div>${esc(x.note)}</div>` : ''}</div>
+    <div class="stack">
+      ${valid && !x.transfer_verified ? `<button class="btn pri" onclick="verifyPayment(${id})">Marcar como acreditada</button>` : ''}
+      <button class="btn" onclick="openCustomer(${x.customer_id})">Volver al cliente</button>
+      ${valid ? `<button class="btn danger" onclick="voidPayment(${id})">Anular pago</button>` : ''}
+    </div>`);
+}
+function verifyPayment(id) { const x = db.payments.find(y => y.id === id); x.transfer_verified = true; save(); openPayment(id); }
+function voidPayment(id) {
+  const x = db.payments.find(y => y.id === id);
+  if (!confirm(`¿Anular el pago de ${money(x.amount)}? Vuelve a sumarse a la deuda.`)) return;
+  x.status = 'voided'; save(); render(); openCustomer(x.customer_id); toast('Pago anulado');
+}
+
+// ---------- Clientes ----------
+function openCustomer(id) {
+  const c = cust(id), b = balance(id);
+  const h = [...db.orders.filter(o => o.customer_id === id).map(o => ({o, t: o.created_at})),
+             ...db.payments.filter(x => x.customer_id === id).map(x => ({x, t: x.paid_at}))].sort((a, z) => z.t.localeCompare(a.t));
+  openSheet(`<h2>${esc(c.name)}</h2>
+    <div class="muted">${c.phone ? '+' + esc(c.phone) : 'Sin teléfono'}${c.notes ? ' · ' + esc(c.notes) : ''}</div>
+    <div class="card" style="margin-top:10px"><small class="muted">Saldo</small><div class="saldo ${b > 0 ? 'red' : 'green'}"><span class="sum">${money(b)}</span></div><div class="muted">${b > 0 ? 'Debe' : b < 0 ? 'Tiene a favor' : 'Al día'}</div></div>
+    <div class="stack">
+      <button class="btn pri" onclick="newPayment(${id})">Registrar pago</button>
+      <button class="btn" onclick="newOrder(false,${id})">Nuevo pedido</button>
+      ${c.phone && b > 0 ? `<button class="btn" onclick="waBalance(${id})">Recordar saldo por WhatsApp</button>` : ''}
+      <button class="btn" onclick="editCustomer(${id})">Editar datos</button>
+    </div>
+    <h3>Historial</h3>
+    ${h.map(e => e.o
+      ? `<div class="hist ${e.o.status === 'cancelled' ? 'void' : ''}" onclick="openOrder(${e.o.id})"><span>Pedido #${e.o.id} · ${fdate(e.t)}<br><small class="muted">${STATUS[e.o.status]}</small></span><b class="amt">+${money(e.o.total_amount)}</b></div>`
+      : `<div class="hist ${e.x.status === 'voided' ? 'void' : ''}" onclick="openPayment(${e.x.id})"><span>Pago ${e.x.method === 'cash' ? 'efectivo' : 'transferencia'} · ${fdate(e.t)}<br><small class="muted">${e.x.order_id ? 'Pedido #' + e.x.order_id : 'A cuenta'}${e.x.method === 'transfer' && !e.x.transfer_verified ? ' · sin verificar' : ''}${e.x.note ? ' · ' + esc(e.x.note) : ''}</small></span><b class="amt green">−${money(e.x.amount)}</b></div>`
+    ).join('') || empty('Sin movimientos')}`);
+}
+function editCustomer(id) {
+  const c = id ? cust(id) : {name: '', phone: '', notes: '', is_active: true};
+  openSheet(`<h2>${id ? 'Editar' : 'Nuevo'} cliente</h2>
+    <label>Nombre o apodo<input id="cName" class="inp" value="${esc(c.name)}"></label>
+    <label>WhatsApp (ej: 1123456789)<input id="cPhone" class="inp" inputmode="tel" value="${esc(c.phone)}"></label>
+    <label>Notas<input id="cNotes" class="inp" placeholder="Ej: pasa los viernes" value="${esc(c.notes)}"></label>
+    ${id ? `<label class="chk"><input type="checkbox" id="cHide" ${c.is_active ? '' : 'checked'}> Ocultar de la lista (no borra su historial)</label>` : ''}
+    <button class="btn pri" onclick="saveCustomer(${id || 0})">Guardar</button>`);
+}
+function saveCustomer(id) {
+  const name = $('#cName').value.trim(); if (!name) return alert('Poné un nombre');
+  const c = id ? cust(id) : newCust(name);
+  Object.assign(c, {name, phone: normPhone($('#cPhone').value), notes: $('#cNotes').value.trim(), is_active: id ? !$('#cHide').checked : true});
+  save(); render(); openCustomer(c.id); toast('Cliente guardado');
+}
+
+// ---------- Productos ----------
+function editProduct(id) {
+  const x = id ? prod(id) : {name: '', unit: 'litro', price: ''};
+  openSheet(`<h2>${id ? 'Editar' : 'Nuevo'} producto</h2>
+    <label>Nombre<input id="fName" class="inp" value="${esc(x.name)}"></label>
+    <label>Se vende por<select id="fUnit" class="inp">${Object.entries(UNITS).map(([k, l]) => `<option value="${k}" ${x.unit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Precio por unidad de venta ($)<input id="fPrice" class="inp" inputmode="numeric" value="${x.price}"></label>
+    ${id ? '<p class="muted">Cambiar el precio no modifica pedidos ya cargados.</p>' : ''}
+    <button class="btn pri" onclick="saveProduct(${id || 0})">Guardar</button>`);
+}
+function saveProduct(id) {
+  const name = $('#fName').value.trim(), price = parseMoney($('#fPrice').value);
+  if (!name || !price) return alert('Completá nombre y precio');
+  let x = prod(id);
+  if (!x) { x = {id: nid('products'), is_active: true}; db.products.push(x); }
+  Object.assign(x, {name, unit: $('#fUnit').value, price, updated_at: now()});
+  save(); closeSheet(); toast('Producto guardado');
+}
+function toggleProduct(id) { const x = prod(id); x.is_active = !x.is_active; x.updated_at = now(); save(); renderList(); }
+
+// ---------- WhatsApp (enlace wa.me, sin APIs) ----------
+function wa(phone, text) { window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank'); }
+function aliasLine() { return db.settings.payment_alias ? `\nAlias para transferir: ${db.settings.payment_alias}` : ''; }
+function waOrder(id) {
+  const o = order(id), c = cust(o.customer_id), b = balance(c.id);
+  const lines = itemsOf(id).map(i => `- ${fq(i.quantity)}${USHORT[i.unit_snapshot]} ${i.product_name_snapshot}: ${money(i.subtotal)}`).join('\n');
+  wa(c.phone, `¡${db.settings.whatsapp_greeting} ${c.name}! ${o.status === 'ready' ? 'Tu pedido ya está listo' : 'Te paso tu pedido'} (#${o.id}):\n${lines}\nTotal: ${money(o.total_amount)}`
+    + (b > 0 ? `\nSaldo a pagar: ${money(b)}${aliasLine()}` : ''));
+}
+function waBalance(id) {
+  const c = cust(id);
+  wa(c.phone, `¡${db.settings.whatsapp_greeting} ${c.name}! Te recuerdo que tenés un saldo pendiente de ${money(balance(id))}.${aliasLine()}\n¡Gracias!`);
+}
+
+// ---------- Ajustes y backup ----------
+function openSettings() {
+  const s = db.settings;
+  openSheet(`<h2>Ajustes</h2>
+    <label>Nombre del negocio<input id="sName" class="inp" value="${esc(s.business_name)}"></label>
+    <label>Alias para transferencias<input id="sAlias" class="inp" value="${esc(s.payment_alias)}"></label>
+    <label>Saludo de WhatsApp<input id="sGreet" class="inp" value="${esc(s.whatsapp_greeting)}"></label>
+    <button class="btn pri" onclick="saveSettings()">Guardar ajustes</button>
+    <h3>Copia de seguridad</h3>
+    <p class="muted">Último backup: ${s.last_backup_at ? fdatetime(s.last_backup_at) : 'nunca'}.<br>Los datos están solo en este celular. Hacé un backup cada semana y guardalo fuera del celular (mandalo por WhatsApp o subilo a Drive).</p>
+    <div class="stack"><button class="btn" onclick="exportBackup()">Exportar backup</button>
+    <label class="btn" style="color:var(--ink);line-height:34px">Restaurar backup<input type="file" accept=".json,application/json" hidden onchange="restoreBackup(this.files[0])"></label></div>`);
+}
+function saveSettings() {
+  Object.assign(db.settings, {business_name: $('#sName').value.trim() || 'Mi Negocio', payment_alias: $('#sAlias').value.trim(), whatsapp_greeting: $('#sGreet').value.trim() || 'Hola'});
+  save(); closeSheet(); toast('Ajustes guardados');
+}
+async function exportBackup() {
+  const name = `backup-${db.settings.business_name.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`;
+  db.settings.last_backup_at = now();
+  const file = new File([JSON.stringify(db)], name, {type: 'application/json'});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: name});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); }
+    save(); toast('Backup listo'); openSettings();
+  } catch (e) {
+    db.settings.last_backup_at = load().settings.last_backup_at; // no cuenta como backup si se canceló
+    if (e.name !== 'AbortError') alert('No se pudo exportar: ' + e.message);
+  }
+}
+async function restoreBackup(f) {
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!['customers', 'products', 'orders', 'order_items', 'payments', 'settings', 'seq'].every(k => data[k])) throw new Error('el archivo no es un backup de esta app');
+    if (!confirm(`Esto REEMPLAZA todos los datos actuales por los del backup (${data.orders.length} pedidos, ${data.customers.length - 1} clientes). ¿Seguro?`)) return;
+    db = data; save(); closeSheet(); toast('Backup restaurado');
+  } catch (e) { alert('No se pudo restaurar: ' + e.message); }
+}
+
+// ---------- Autocontrol de reglas de negocio: abrir con #test ----------
+function selfTest() {
+  const keep = db; db = blank();
+  try {
+    const c = newCust('Ana'), t = now();
+    const o = {id: nid('orders'), customer_id: c.id, status: 'pending', total_amount: Math.round(1333 * 1.5), notes: '', created_at: t};
+    db.orders.push(o);
+    console.assert(o.total_amount === 2000, 'redondeo 1333 x 1,5');
+    db.payments.push(mkPay(c.id, o.id, 500, 'cash'));
+    console.assert(balance(c.id) === 1500 && !payLabel(o).ok, 'pago parcial');
+    console.assert(streetMoney() === 1500 && cashToday().cash === 500, 'inicio');
+    db.payments.push(mkPay(c.id, null, 1500, 'transfer'));
+    console.assert(balance(c.id) === 0 && payLabel(o).ok && cashToday().transfer === 1500, 'pago a cuenta salda');
+    db.payments[1].status = 'voided';
+    console.assert(balance(c.id) === 1500, 'pago anulado no cuenta');
+    o.status = 'cancelled';
+    console.assert(balance(c.id) === -500 && payLabel(o) === null, 'pedido anulado no cuenta');
+    db.orders.push({id: nid('orders'), customer_id: WALKIN, status: 'delivered', total_amount: 999, created_at: t});
+    console.assert(streetMoney() === 0, 'mostrador fuera de deudores');
+    console.assert(parseQty('1,5') === 1.5 && parseMoney('15.000') === 15000 && normPhone('11 2345-6789') === '5491123456789', 'parseo');
+    console.log('selfTest terminado');
+  } finally { db = keep; }
+}
+
+// ---------- Inicio ----------
+navigator.storage?.persist?.(); // pide al navegador que no borre los datos por falta de espacio
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+if (location.hash === '#test') selfTest();
+render();
+</script>
+</body>
+</html>
